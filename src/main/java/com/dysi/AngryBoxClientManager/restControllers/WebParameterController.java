@@ -16,7 +16,23 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasRole('ADMIN')")
 public class WebParameterController {
     private final ParameterService service;
-    public WebParameterController(ParameterService service) { this.service = service; }
+    private final com.dysi.AngryBoxClientManager.servicesImpl.AlertConfigurationService alerts;
+
+    public WebParameterController(ParameterService service,
+            com.dysi.AngryBoxClientManager.servicesImpl.AlertConfigurationService alerts) {
+        this.service = service;
+        this.alerts = alerts;
+    }
+
+    @GetMapping("/parameters/alerts")
+    public AlertInput alerts() {
+        return alerts.get();
+    }
+
+    @PutMapping("/parameters/alerts")
+    public AlertInput saveAlerts(@Valid @RequestBody AlertInput input) {
+        return alerts.save(input);
+    }
 
     @GetMapping("/banks")
     public Page<BankView> banks(@RequestParam(defaultValue = "") String keyword,

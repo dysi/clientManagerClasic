@@ -5,6 +5,10 @@ import javax.validation.constraints.*;
 /** Contratos administrativos; nunca aceptan auditoría ni disponibilidad calculada. */
 public final class ParameterInputs {
     private ParameterInputs() { }
+    public static class AlertInput {
+        @NotNull @javax.validation.constraints.Min(0)
+        public Integer licenciaAvisoVencimientoDias;
+    }
     public static class BankInput {
         @NotBlank @Size(max = 255) public String name;
         @NotNull public Boolean active;

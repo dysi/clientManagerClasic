@@ -91,6 +91,7 @@ export const router = createRouter({
       component: () => import("./features/users/PasswordPage.vue"),
     },
     { path: "/parameters", component: () => import("./features/parameters/ParametersPage.vue") },
+    { path: "/parameters/alerts", component: () => import("./features/parameters/AlertConfigurationPage.vue") },
     { path: "/parameters/banks", component: () => import("./features/parameters/BanksPage.vue") },
     { path: "/parameters/banks/new", component: () => import("./features/parameters/BankFormPage.vue") },
     { path: "/parameters/banks/:id/edit", component: () => import("./features/parameters/BankFormPage.vue") },

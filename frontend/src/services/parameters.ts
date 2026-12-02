@@ -29,3 +29,7 @@ export const parameterStates = [
   { label: "Activos", value: "ACTIVE" },
   { label: "Inactivos", value: "INACTIVE" },
 ];
+
+export interface AlertConfiguration {
+  licenciaAvisoVencimientoDias: number | null;
+}

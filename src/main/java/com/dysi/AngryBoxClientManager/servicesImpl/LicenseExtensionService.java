@@ -172,6 +172,26 @@ public class LicenseExtensionService {
         return certificates.isEmpty() ? null : certificates.get(0);
     }
 
+    /** Metadatos informativos de v2; no cambia la habilitacion ni expone el pago completo. */
+    public void appendCertificate(ObjectNode response, Long clientId) {
+        LicenseExtensionCertificate certificate = latest(clientId);
+        ObjectNode view = response.putObject("certificadoExtension");
+        view.put("activo", active(certificate, Instant.now()));
+        if (certificate == null) {
+            view.putNull("origen");
+            view.putNull("inicio");
+            view.putNull("vencimiento");
+            view.put("pagoPendiente", false);
+            return;
+        }
+        view.put("origen", certificate.getOrigin().name());
+        view.put("inicio", certificate.getStartsAt().toEpochMilli());
+        view.put("vencimiento", certificate.getExpiresAt().toEpochMilli());
+        Payment payment = certificate.getPayment();
+        view.put("pagoPendiente", payment != null && payment.getRemoveDate() == null
+                && payment.getStatus() == PaymentStatus.PENDIENTE);
+    }
+
     /** Proyecta el vencimiento efectivo exclusivamente en el JSON de compatibilidad. */
     public ObjectNode licenseResponse(Client client, License license) {
         ObjectNode response = mapper.valueToTree(license);

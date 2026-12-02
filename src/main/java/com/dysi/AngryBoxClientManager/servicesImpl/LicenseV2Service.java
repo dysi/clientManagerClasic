@@ -15,11 +15,13 @@ public class LicenseV2Service {
     private final LicenseRepository licenses;
     private final LicenseExtensionService extensions;
     private final LicenseAccountService accounts;
+    private final AlertConfigurationService alerts;
 
     public LicenseV2Service(UserRepository users, LicenseRepository licenses, LicenseExtensionService extensions,
-            LicenseAccountService accounts) {
+            LicenseAccountService accounts, AlertConfigurationService alerts) {
         this.users = users; this.licenses = licenses; this.extensions = extensions;
         this.accounts = accounts;
+        this.alerts = alerts;
     }
     public ObjectNode license(String username, Long companyId, String actor) {
         // v2 no hereda la selección arbitraria de usuario de la API histórica.
@@ -35,7 +37,10 @@ public class LicenseV2Service {
                 .filter(value -> companyId.equals(value.getCompanyId())).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró la licencia para esta cuenta."));
         ObjectNode response = extensions.licenseResponse(client, license);
-        accounts.append(response, client.getId());
+        extensions.appendCertificate(response, client.getId());
+        int noticeDays = alerts.get().licenciaAvisoVencimientoDias;
+        accounts.append(response, client.getId(), noticeDays);
+        response.put("licenciaAvisoVencimientoDias", noticeDays);
         return response;
     }
 }

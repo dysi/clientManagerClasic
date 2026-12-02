@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,7 @@ public class LicenseAccountService {
         this.zone = ZoneId.of(zone);
     }
 
-    public void append(ObjectNode response, Long clientId) {
+    public void append(ObjectNode response, Long clientId, int noticeDays) {
         ObjectNode account = response.putObject("estadoCuenta");
         ClientAccountBalance balance = balances.findByClientIdAndRemoveDateIsNull(clientId).orElse(null);
         long pending = payments.countByClientIdAndStatusAndRemoveDateIsNull(clientId, PaymentStatus.PENDIENTE);
@@ -53,8 +54,9 @@ public class LicenseAccountService {
         JsonNode state = response.path("licenseStatuses").path(0);
         boolean forced = state.path("forcedLock").asBoolean(false);
         Long days = null;
+        LocalDate expiry = null;
         if (state.path("lockDate").isIntegralNumber()) {
-            LocalDate expiry = Instant.ofEpochMilli(state.path("lockDate").asLong()).atZone(zone).toLocalDate();
+            expiry = Instant.ofEpochMilli(state.path("lockDate").asLong()).atZone(zone).toLocalDate();
             days = ChronoUnit.DAYS.between(LocalDate.now(zone), expiry);
         }
         account.put("bloqueoForzado", forced);
@@ -64,26 +66,48 @@ public class LicenseAccountService {
             account.put("diasHastaBloqueo", days);
         }
         boolean debt = balance != null && balance.getAmount().signum() > 0;
+        String validity = expiry == null ? "No disponemos de la fecha de vencimiento de la licencia."
+                : describeValidity(expiry, days);
+        // El indicador usa el mismo umbral global que recibe Angrybox; no decide la habilitacion.
         if (debt && pending > 0) {
             signal(account, "AZUL", "En proceso de revisión",
-                    "Tenés deuda informada y un pago pendiente de aprobación. La presentación del pago no cancela el saldo ni habilita automáticamente la licencia."
+                    "Tenés deuda informada y un pago pendiente de aprobación. " + validity
+                    + " La presentación del pago no cancela el saldo ni habilita automáticamente la licencia."
                     + (forced ? " La licencia mantiene un bloqueo administrativo." : ""));
         } else if (forced) {
-            signal(account, "ROJO", "Requiere revisión", "La licencia tiene un bloqueo administrativo. Contactanos para revisar tu situación.");
+            signal(account, "ROJO", "Requiere revisión",
+                    "La licencia tiene un bloqueo administrativo. " + validity + " Contactanos para revisar tu situación.");
         } else if (balance == null || days == null) {
             signal(account, "AMARILLO", "Sin información completa",
-                    "No disponemos de todos los datos de saldo y vigencia. Consultá el portal o contactanos para revisar tu cuenta.");
+                    (balance == null ? "No disponemos del saldo de tu cuenta. " : (debt ? "Tenés deuda informada. " : "No tenés deuda informada. "))
+                    + validity + " Consultá el portal o contactanos para revisar tu cuenta.");
         } else if (debt) {
-            signal(account, days <= 15 ? "ROJO" : "AMARILLO", "Requiere revisión",
-                    days <= 15 ? "Tenés deuda informada y la licencia está vencida o vence dentro de los próximos 15 días. Revisá tu cuenta e informá el pago."
-                            : "Tenés deuda informada. Revisá tu cuenta e informá el pago para regularizarla.");
-        } else if (days <= 15) {
-            signal(account, "AMARILLO", "Requiere revisión", "No tenés deuda informada, pero la licencia está vencida o vence dentro de los próximos 15 días. Revisá su vigencia.");
+            signal(account, days <= noticeDays ? "ROJO" : "AMARILLO", "Requiere revisión",
+                    "Tenés deuda informada. " + validity + " Revisá tu cuenta e informá el pago para regularizarla.");
+        } else if (days <= noticeDays) {
+            signal(account, "AMARILLO", "Requiere revisión",
+                    "No tenés deuda informada. " + validity + " Revisá su vigencia.");
         } else {
-            signal(account, "VERDE", "Al día", "No tenés deuda informada y tu licencia vence en más de 15 días.");
+            signal(account, "VERDE", "Al día", "No tenés deuda informada. " + validity);
         }
         // Contrato reservado para avisos futuros; actualmente no se generan mensajes.
         response.putArray("mensajes");
+    }
+
+    /** Distingue fechas pasadas, hoy y vigencia futura en la zona comercial configurada. */
+    private String describeValidity(LocalDate expiry, long days) {
+        String date = expiry.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        if (days < 0) {
+            long elapsed = -days;
+            return "Tu licencia venció el " + date + " (hace " + elapsed + (elapsed == 1 ? " día)." : " días).");
+        }
+        if (days == 0) {
+            return "Tu licencia vence hoy, " + date + ".";
+        }
+        if (days == 1) {
+            return "Tu licencia vence mañana, " + date + ".";
+        }
+        return "Tu licencia vence el " + date + " (en " + days + " días).";
     }
 
     private void signal(ObjectNode account, String color, String label, String message) {
