@@ -48,7 +48,7 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
           cat > ~/.ssh/config <<'EOF'
           Host prodserver
-            HostName dysi.com.ar
+            HostName 190.7.56.85
             User deploy
             IdentityFile ~/.ssh/id_deploy
             HostKeyAlgorithms +ssh-rsa
