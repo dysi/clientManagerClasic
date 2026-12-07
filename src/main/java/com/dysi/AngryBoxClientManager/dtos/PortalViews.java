@@ -36,6 +36,7 @@ public final class PortalViews {
     }
     public static class Balance {
         public BigDecimal amount;
+        public BigDecimal pendingAmount, adjustedAmount;
         public String currency, state;
         public LocalDateTime synchronizedAt;
     }

@@ -19,7 +19,7 @@ const labels = { PENDIENTE: "Pendiente", APROBADO: "Aprobado", RECHAZADO: "Recha
       <span>Mis pagos informados <span class="text-base font-normal text-muted-color">(últimos 45 días)</span></span>
       <Button as="router-link" to="/portal/payments/new" label="Informar un nuevo pago" icon="pi pi-plus-circle" size="large" class="w-full sm:w-auto" />
     </div></template>
-    <template #subtitle>Informar un pago no modifica automáticamente tu saldo ni la vigencia de tus licencias.</template>
+    <template #subtitle>Los pagos pendientes se descuentan del saldo visible hasta su verificación. Informar un pago no modifica el saldo externo ni la vigencia de tus licencias.</template>
     <template #content>
       <Message v-if="error" severity="error" role="alert" class="mb-4">{{ error }}</Message>
       <DataTable :value="rows" :loading="loading" data-key="id" scrollable class="mt-4">

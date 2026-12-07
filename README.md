@@ -165,6 +165,8 @@ El filtro de deuda se ubica en una línea propia. Al elegir Con deuda se habilit
 
 ## Modelo y reglas
 
+En `/portal`, el saldo visible se calcula como saldo externo menos la suma de todos los pagos PENDIENTES no anulados del cliente, sin limitarse a la página o al período del listado de pagos. Cuando hay pendientes, muestra «Pendiente verificación» y el detalle del descuento. Si cubren la deuda, muestra Sin deuda; si la superan, Saldo a favor, siempre sujeto a verificación. Sin saldo externo continúa mostrando Saldo aún no disponible. Este cálculo no persiste cambios en `ClientAccountBalance`; los pagos aprobados o rechazados dejan de descontarse y la actualización definitiva depende de la sincronización externa. El importe sugerido del formulario y los saldos administrativos conservan la fotografía externa.
+
 - **Client**: identificación, contacto y vinculación con varias cuentas independientes. Incluye razón social (`legalName`, hasta 255 caracteres), nombre de fantasía (`tradeName`, hasta 255) y código externo (`externalCode`, hasta 100), todos opcionales. El ABM permite cargarlos, consultarlos y limpiarlos. Se recortan espacios al comienzo/final y un valor vacío se guarda como NULL. Omitirlos o enviarlos NULL en una edición conserva el dato; enviar una cadena vacía lo limpia. No se impone unicidad al código externo. Se conserva toda la ficha durante las ediciones.
 - **User / Authority**: identidad, contraseña BCrypt, habilitación y roles. El vínculo usuario–cliente se actualiza en ambos sentidos y se rechaza un cliente ya vinculado a otra cuenta.
 - **License**: cliente propietario, identificador/nombre de empresa, descripción, inicio de actividad y modalidad de pago.

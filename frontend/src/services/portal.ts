@@ -50,7 +50,7 @@ export interface PortalOverview {
   client: { firstname: string | null; lastname: string | null; email: string | null; phone: string | null; dni: string | null; cuil: string | null };
   name: string;
   state: "SIN_LICENCIAS" | "CON_RESTRICCIONES" | "REVISAR_DATOS" | "POR_VENCER" | "VIGENTE" | null;
-  balance: null | { amount: number; currency: string; state: "DEUDA" | "A_FAVOR" | "SIN_DEUDA"; synchronizedAt: string };
+  balance: null | { amount: number; pendingAmount: number; adjustedAmount: number; currency: string; state: "DEUDA" | "A_FAVOR" | "SIN_DEUDA"; synchronizedAt: string };
   licenses: { total: number; blocked: number; expired: number; expiring: number; unknown: number } | null;
 }
 export interface PortalExtension {

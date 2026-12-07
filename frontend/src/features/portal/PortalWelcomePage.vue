@@ -74,8 +74,9 @@ onMounted(async () => {
       </template></Card>
       <Card><template #title>Saldo informado</template><template #content>
         <template v-if="overview.balance">
-          <p class="text-sm text-muted-color">{{ overview.balance.state === 'DEUDA' ? 'Deuda' : overview.balance.state === 'A_FAVOR' ? 'Saldo a favor' : 'Sin deuda' }}</p>
-          <p class="mt-2 text-3xl font-semibold">{{ money(Math.abs(overview.balance.amount)) }}</p>
+          <p class="text-sm text-muted-color">{{ overview.balance.adjustedAmount > 0 ? 'Deuda' : overview.balance.adjustedAmount < 0 ? 'Saldo a favor' : 'Sin deuda' }}</p>
+          <p class="mt-2 text-3xl font-semibold">{{ money(Math.abs(overview.balance.adjustedAmount)) }} <span v-if="overview.balance.pendingAmount > 0" class="text-base font-medium">(Pendiente verificación)</span></p>
+          <p v-if="overview.balance.pendingAmount > 0" class="mt-2 text-sm text-muted-color">Descontamos {{ money(overview.balance.pendingAmount) }} de pagos pendientes de verificación del saldo informado de {{ money(overview.balance.amount) }}.</p>
           <p class="mt-3 text-sm text-muted-color">Informado: {{ displayDateTime(overview.balance.synchronizedAt) }}</p>
         </template>
         <Message v-else severity="info" :closable="false">Saldo aún no disponible</Message>

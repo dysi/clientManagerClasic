@@ -13,6 +13,11 @@ import com.dysi.AngryBoxClientManager.models.Payment;
 
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Payment> {
+    @Query("select coalesce(sum(p.amount), 0) from Payment p where p.client.id = :clientId"
+            + " and p.status = :status and p.removeDate is null")
+    java.math.BigDecimal sumActiveAmount(@Param("clientId") Long clientId,
+            @Param("status") com.dysi.AngryBoxClientManager.models.PaymentStatus status);
+
     long countByClientIdAndStatusAndRemoveDateIsNull(Long clientId,
             com.dysi.AngryBoxClientManager.models.PaymentStatus status);
 

@@ -64,6 +64,9 @@ public class PortalReadService {
         }
         balances.findByClientIdAndRemoveDateIsNull(clientId).ifPresent(balance -> {
             PortalViews.Balance output = new PortalViews.Balance(); output.amount = balance.getAmount();
+            // Proyección informativa: no modifica la fotografía externa ni descuenta decisiones terminales.
+            output.pendingAmount = payments.sumActiveAmount(clientId, PaymentStatus.PENDIENTE);
+            output.adjustedAmount = output.amount.subtract(output.pendingAmount);
             output.currency = balance.getCurrency().name(); output.synchronizedAt = balance.getSynchronizedAt();
             output.state = balance.getAmount().signum() > 0 ? "DEUDA" : balance.getAmount().signum() < 0 ? "A_FAVOR" : "SIN_DEUDA";
             view.balance = output;
