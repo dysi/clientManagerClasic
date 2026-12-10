@@ -26,6 +26,20 @@ export interface License {
   clientRemoved: boolean;
   status: string;
 }
+export interface CompanyIdAvailability {
+  companyId: number;
+  available: boolean;
+  clientName: string | null;
+  companyName: string | null;
+}
+export function suggestCompanyId() {
+  return request<number>("/web/api/licenses/company-id-suggestion");
+}
+export function checkCompanyId(companyId: number, licenseId?: number) {
+  const params = new URLSearchParams({ companyId: String(companyId) });
+  if (licenseId != null) params.set("licenseId", String(licenseId));
+  return request<CompanyIdAvailability>(`/web/api/licenses/company-id-availability?${params}`);
+}
 export type LicenseInput = Pick<
   License,
   | "clientId"

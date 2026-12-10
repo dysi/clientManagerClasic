@@ -15,6 +15,12 @@ public final class AdminViews {
         public Option(Long id, String label) { this.id = id; this.label = label; }
     }
 
+    public static class CompanyIdAvailability {
+        public long companyId;
+        public boolean available;
+        public String clientName, companyName;
+    }
+
     public static class LicenseView {
         public BigDecimal clientBalance;
         public java.time.LocalDateTime balanceSynchronizedAt;

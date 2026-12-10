@@ -5,6 +5,7 @@ import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
 import Message from "primevue/message";
 import PaymentSyncWarning from "./PaymentSyncWarning.vue";
+import PaymentClientBalance from "./PaymentClientBalance.vue";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
@@ -13,7 +14,7 @@ import FormField from "../../components/FormField.vue";
 import LicenseStatus from "../../components/LicenseStatus.vue";
 import { useConfirmAction } from "../../composables/useConfirmAction";
 import { useDraft } from "../../composables/useDraft";
-import { displayDate, toDate } from "../../services/format";
+import { displayDate, money, toDate } from "../../services/format";
 import { approvalLicenses, approvePayment, previewApproval, type ReviewDetail, type LicenseOption, type LicenseAction, type ApprovalPreview } from "./review";
 const props = defineProps<{ detail: ReviewDetail }>();
 const emit = defineEmits<{ close: []; approved: [] }>();
@@ -120,6 +121,8 @@ async function close() {
 <template>
   <Dialog :visible="true" modal :header="step === 'adjust' ? 'Aprobar pago · 1 de 2: ajustar licencias' : 'Aprobar pago · 2 de 2: revisar y confirmar'" class="w-[min(64rem,calc(100vw-2rem))]" :closable="!saving" :close-on-escape="!saving" @update:visible="!$event && close()">
     <div class="flex min-w-0 flex-col gap-4 text-sm" :aria-busy="saving || previewing || loading">
+      <PaymentClientBalance :detail="detail" />
+      <div class="border-b border-surface pb-4" aria-label="Pago a aprobar"><p class="text-sm text-muted-color">Importe del pago a aprobar</p><p class="mt-1 text-3xl font-semibold text-primary">{{ money(detail.payment.amount) }} <span class="text-sm font-medium">{{ detail.payment.currency }}</span></p></div>
       <Message v-if="error" severity="error" role="alert">{{ error }}</Message>
       <Message v-if="loadError" severity="error" role="alert">{{ loadError }} <Button type="button" label="Reintentar" text size="small" @click="load" /></Message>
       <Skeleton v-if="loading" height="12rem" />

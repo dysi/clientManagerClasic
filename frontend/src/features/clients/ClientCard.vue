@@ -100,12 +100,17 @@ function licenseSummary(client: Client): string {
           <section class="min-w-0 rounded-xl bg-emphasis p-4" :aria-labelledby="`balance-${client.id}`">
             <h3 :id="`balance-${client.id}`" class="mb-3 text-sm font-semibold"><i class="pi pi-wallet mr-2" aria-hidden="true" />Deuda / saldo</h3>
             <template v-if="client.accountBalance">
-              <p class="text-sm text-muted-color">{{ client.accountBalance.amount > 0 ? 'Deuda' : client.accountBalance.amount < 0 ? 'Saldo a favor' : 'Sin deuda' }}</p>
-              <p class="mt-1 text-2xl font-semibold [overflow-wrap:anywhere]">{{ money(client.accountBalance.amount) }}</p>
+              <Tag
+                :value="client.accountBalance.amount > 0 ? 'Deuda pendiente' : client.accountBalance.amount < 0 ? 'Saldo a favor' : 'Sin deuda'"
+                :severity="client.accountBalance.amount > 0 ? 'danger' : client.accountBalance.amount < 0 ? 'success' : 'secondary'"
+              />
+              <p
+                class="mt-2 text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]"
+                :class="client.accountBalance.amount > 0 ? 'text-red-600 dark:text-red-400' : client.accountBalance.amount < 0 ? 'text-green-700 dark:text-green-400' : 'text-muted-color'"
+              >{{ money(Math.abs(client.accountBalance.amount)) }}</p>
               <p class="mt-1 text-sm text-muted-color">{{ client.accountBalance.currency }} · Saldo externo</p>
               <dl class="mt-4 space-y-3 text-sm [overflow-wrap:anywhere]">
                 <div><dt class="text-muted-color">Última sincronización</dt><dd class="mt-1">{{ displayDateTime(client.accountBalance.synchronizedAt) }}</dd></div>
-                <div><dt class="text-muted-color">ID de saldo</dt><dd class="mt-1">{{ client.accountBalance.id }}</dd></div>
               </dl>
             </template>
             <p v-else class="text-sm text-muted-color">Sin informar: no hay información de saldo para este cliente.</p>

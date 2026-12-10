@@ -6,6 +6,7 @@ import Button from "primevue/button";
 import Card from "primevue/card";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
+import Tag from "primevue/tag";
 import PageHeader from "../../components/PageHeader.vue";
 import { clientsApi, type Client } from "./api";
 const route = useRoute();
@@ -131,22 +132,25 @@ onMounted(async () => {
       <Card class="lg:col-span-3">
         <template #title>Deuda y saldo del cliente</template>
         <template #content>
-          <dl v-if="client.accountBalance" class="grid gap-6 py-2 sm:grid-cols-2 lg:grid-cols-3">
-            <div><dt class="text-sm text-muted-color">Importe</dt>
-              <dd class="mt-2 font-semibold">{{ money(client.accountBalance.amount) }}</dd></div>
-            <div><dt class="text-sm text-muted-color">Estado</dt>
-              <dd class="mt-2">{{ client.accountBalance.amount > 0 ? "Deuda" : client.accountBalance.amount < 0 ? "Saldo a favor" : "Sin deuda" }}</dd></div>
-            <div><dt class="text-sm text-muted-color">Moneda</dt>
-              <dd class="mt-2">{{ client.accountBalance.currency }}</dd></div>
-            <div><dt class="text-sm text-muted-color">Última sincronización</dt>
-              <dd class="mt-2">{{ displayDateTime(client.accountBalance.synchronizedAt) }}</dd></div>
-            <div><dt class="text-sm text-muted-color">ID de saldo</dt>
-              <dd class="mt-2">{{ client.accountBalance.id }}</dd></div>
-            <div><dt class="text-sm text-muted-color">ID de cliente</dt>
-              <dd class="mt-2">{{ client.accountBalance.clientId }}</dd></div>
-          </dl>
+          <div v-if="client.accountBalance" class="grid min-w-0 gap-6 py-2 text-left sm:grid-cols-2 sm:items-center">
+            <div class="flex min-w-0 flex-col items-start gap-3">
+              <Tag
+                :value="client.accountBalance.amount > 0 ? 'Deuda pendiente' : client.accountBalance.amount < 0 ? 'Saldo a favor' : 'Sin deuda'"
+                :severity="client.accountBalance.amount > 0 ? 'danger' : client.accountBalance.amount < 0 ? 'success' : 'secondary'"
+              />
+              <p
+                class="max-w-full text-4xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-5xl"
+                :class="client.accountBalance.amount > 0 ? 'text-red-600 dark:text-red-400' : client.accountBalance.amount < 0 ? 'text-green-700 dark:text-green-400' : 'text-muted-color'"
+              >{{ money(Math.abs(client.accountBalance.amount)) }}</p>
+              <p class="text-sm text-muted-color">{{ client.accountBalance.currency }} · {{ client.accountBalance.amount > 0 ? 'Importe que debe el cliente' : client.accountBalance.amount < 0 ? 'Importe a favor del cliente' : 'Sin deuda ni saldo a favor' }}</p>
+            </div>
+            <dl class="min-w-0 text-sm text-muted-color">
+              <div><dt>Última sincronización</dt>
+                <dd class="mt-1">{{ displayDateTime(client.accountBalance.synchronizedAt) }}</dd></div>
+            </dl>
+          </div>
           <p v-else class="text-muted-color">Sin informar: no hay información de saldo para este cliente.</p>
-          <p class="mt-4 text-sm text-muted-color">Fotografía externa de solo lectura. Los pagos presentados o aprobados no actualizan este saldo automáticamente.</p>
+          <p class="mt-4 text-sm text-muted-color">Saldo informado por el sistema externo, de solo lectura. Los pagos presentados o aprobados no actualizan este saldo automáticamente.</p>
         </template>
       </Card>
     </div> </template

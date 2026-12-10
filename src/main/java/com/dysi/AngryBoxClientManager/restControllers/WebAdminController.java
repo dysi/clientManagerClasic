@@ -29,6 +29,11 @@ public class WebAdminController {
     }
     @PutMapping("/licenses/{id}/visibility") public LicenseView visibility(@PathVariable long id, @Valid @RequestBody VisibilityInput input) { return service.visibility(id, input.hidden); }
 
+    @GetMapping("/licenses/company-id-suggestion") public long companyIdSuggestion() { return service.suggestCompanyId(); }
+    @GetMapping("/licenses/company-id-availability") public CompanyIdAvailability companyIdAvailability(
+            @RequestParam long companyId, @RequestParam(required = false) Long licenseId) {
+        return service.companyIdAvailability(companyId, licenseId);
+    }
     @GetMapping("/licenses/{id}") public LicenseView license(@PathVariable long id) { return service.license(id); }
     @PostMapping("/licenses") @ResponseStatus(HttpStatus.CREATED)
     public LicenseView createLicense(@Valid @RequestBody LicenseInput input) { return service.saveLicense(null, input); }

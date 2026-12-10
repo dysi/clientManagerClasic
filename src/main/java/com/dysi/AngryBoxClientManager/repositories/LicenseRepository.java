@@ -55,4 +55,12 @@ public interface LicenseRepository extends JpaRepository<License, Long>, org.spr
     
     public List<License> findLicensesByCompanyId(Long companyId);
 
+    boolean existsByCompanyId(Long companyId);
+
+    /** Busca huecos sin cargar el listado; incluye licencias ocultas y anuladas igual que la validación de duplicados. */
+    @org.springframework.data.jpa.repository.Query("select min(l.companyId + 1) from License l "
+            + "where l.companyId >= 1 and l.companyId < 9007199254740991 "
+            + "and not exists (select occupied.id from License occupied where occupied.companyId = l.companyId + 1)")
+    Long firstAvailableCompanyIdAfterOne();
+
 }

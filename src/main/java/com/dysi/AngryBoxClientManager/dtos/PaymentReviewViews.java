@@ -15,6 +15,8 @@ public final class PaymentReviewViews {
     public static class Detail {
         public AdminViews.PaymentView payment;
         public long version;
+        public java.math.BigDecimal clientBalance;
+        public LocalDateTime balanceSynchronizedAt;
         public String contactPhone, method, destinationBank, destinationHolder, destinationCbu, destinationAlias;
         public String origin, noReceiptReason;
         public boolean withoutReceipt;

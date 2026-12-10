@@ -113,11 +113,37 @@ public class WebAdminService {
 
     public LicenseView license(long id) { return adminLicenseView(findLicense(id)); }
 
+    /** Es una sugerencia, no una reserva: el guardado vuelve a comprobar duplicados. */
+    public long suggestCompanyId() {
+        if (!licenses.existsByCompanyId(1L)) return 1L;
+        Long candidate = licenses.firstAvailableCompanyIdAfterOne();
+        if (candidate == null) conflict("No hay identificadores disponibles en el rango admitido por el formulario.");
+        return candidate;
+    }
+
+    public CompanyIdAvailability companyIdAvailability(long companyId, Long licenseId) {
+        if (companyId < 1) bad("Ingresá un identificador entero positivo.");
+        if (licenseId != null) findLicense(licenseId);
+        License occupied = licenses.findLicensesByCompanyId(companyId).stream()
+                .filter(other -> !other.getId().equals(licenseId))
+                .min(Comparator.comparing(License::getId)).orElse(null);
+        CompanyIdAvailability result = new CompanyIdAvailability();
+        result.companyId = companyId;
+        result.available = occupied == null;
+        if (occupied != null) {
+            result.clientName = clientName(occupied.getClient());
+            result.companyName = occupied.getCompanyName();
+        }
+        return result;
+    }
+
     @Transactional
     public LicenseView saveLicense(Long id, LicenseInput input) {
         License license = id == null ? new License() : findLicense(id);
-        if (licenses.findLicensesByCompanyId(input.companyId).stream().anyMatch(other -> !other.getId().equals(id)))
-            conflict("El identificador de empresa ya está en uso.");
+        CompanyIdAvailability availability = companyIdAvailability(input.companyId, id);
+        if (!availability.available)
+            conflict("El numero " + input.companyId + " no se encuentra disponible: "
+                    + availability.clientName + " - " + availability.companyName);
         Client client = findClient(input.clientId);
         if (id != null && !Objects.equals(license.getClient().getId(), input.clientId)) bad("Una licencia existente no puede cambiar de cliente.");
         license.setClient(client); license.setCompanyId(input.companyId); license.setCompanyName(input.companyName.trim());

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("licencias combina cliente, texto y estado; pagina 25/50/100/200 y resalta filas", async ({
+test("licencias combina cliente y estado; pagina 25/50/100/200 y resalta filas", async ({
   page,
   context,
   baseURL,
@@ -63,12 +63,8 @@ test("licencias combina cliente, texto y estado; pagina 25/50/100/200 y resalta 
         ).ok(),
       ).toBe(true);
   }
-  await page
-    .getByLabel("Buscar registros", { exact: true })
-    .fill("Filtro licencia");
-  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(page.getByLabel("Buscar registros", { exact: true })).toHaveCount(0);
   const rows = page.locator("tbody tr");
-  await expect(rows).toHaveCount(4);
   const pageSize = page.getByRole("combobox", {
     name: "Registros por página",
     exact: true,
@@ -90,10 +86,8 @@ test("licencias combina cliente, texto y estado; pagina 25/50/100/200 y resalta 
   await page
     .getByRole("button", { name: "Limpiar cliente", exact: true })
     .click();
-  await expect(rows).toHaveCount(2);
-  await expect(
-    page.getByLabel("Buscar registros", { exact: true }),
-  ).toHaveValue("Filtro licencia");
+  await expect(rows.filter({ hasText: "Filtro licencia" })).toHaveCount(2);
+  await expect(page.getByRole("combobox", { name: "Estado de licencia", exact: true })).toHaveText("Bloqueadas");
   for (const size of [25, 100, 50, 200]) {
     const response = page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -101,14 +95,14 @@ test("licencias combina cliente, texto y estado; pagina 25/50/100/200 y resalta 
         url.pathname.endsWith("/web/api/licenses") &&
         url.searchParams.get("size") === String(size) &&
         url.searchParams.get("status") === "BLOCKED" &&
-        url.searchParams.get("keyword") === "Filtro licencia" &&
+        url.searchParams.get("keyword") === "" &&
         !url.searchParams.has("clientId")
       );
     });
     await pageSize.click();
     await page.getByRole("option", { name: String(size), exact: true }).click();
     expect((await (await response).json()).size).toBe(size);
-    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: "Filtro licencia" })).toHaveCount(2);
   }
   await page.mouse.move(0, 0);
   const background = await rows
@@ -163,11 +157,9 @@ test("licencias combina cliente, texto y estado; pagina 25/50/100/200 y resalta 
     .getByRole("combobox", { name: "Estado de licencia", exact: true })
     .click();
   await page.getByRole("option", { name: "Todas", exact: true }).click();
-  await page
-    .getByLabel("Buscar registros", { exact: true })
-    .fill("Estado prueba");
-  await page.getByRole("button", { name: "Buscar", exact: true }).click();
-  await expect(rows).toHaveCount(7);
+  await page.getByRole("combobox", { name: "Cliente", exact: true }).fill("Filtro Alfa");
+  await page.getByRole("option", { name: "Filtro Alfa Prueba", exact: true }).click();
+  await expect(rows.filter({ hasText: "Estado prueba" })).toHaveCount(7);
   const stateRow = (index: number) =>
     rows.filter({ hasText: `Estado prueba ${index}` });
   await expect(stateRow(5)).toContainText("(35 días)");

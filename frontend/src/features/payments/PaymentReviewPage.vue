@@ -19,6 +19,7 @@ import { useConfirmAction } from "../../composables/useConfirmAction";
 import { request } from "../../services/http";
 import { displayDateTime, money } from "../../services/format";
 import PaymentApprovalDialog from "./PaymentApprovalDialog.vue";
+import PaymentClientBalance from "./PaymentClientBalance.vue";
 import PaymentCorrectionDialog from "./PaymentCorrectionDialog.vue";
 import { reviewDetail, rejectPayment, receiptUrl, paymentLabels, originLabel, type ReviewDetail, type ReviewComment, type ReviewReceipt, type ReviewActivity, type LicenseEvent } from "./review";
 const route = useRoute(), router = useRouter();
@@ -73,7 +74,8 @@ async function approved() { approving.value = false; await refreshAll(); }
   <Message v-else-if="loadError" severity="error" role="alert">{{ loadError }}</Message>
   <div v-else-if="detail" class="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(16rem,1fr)]">
     <div class="flex min-w-0 flex-col gap-6">
-    <Card><template #title><div class="flex flex-wrap items-center justify-between gap-3"><span>{{ money(detail.payment.amount) }} · {{ detail.payment.currency }}</span><Tag :value="paymentLabels[detail.payment.status]" :severity="detail.payment.status === 'APROBADO' ? 'success' : detail.payment.status === 'RECHAZADO' ? 'danger' : 'warn'" /></div></template><template #content>
+    <PaymentClientBalance :detail="detail" />
+    <Card><template #title><div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm font-medium text-muted-color">Importe del pago</p><p class="mt-1 text-3xl font-semibold text-primary">{{ money(detail.payment.amount) }} <span class="text-sm font-medium">{{ detail.payment.currency }}</span></p></div><Tag :value="paymentLabels[detail.payment.status]" :severity="detail.payment.status === 'APROBADO' ? 'success' : detail.payment.status === 'RECHAZADO' ? 'danger' : 'warn'" /></div></template><template #content>
       <PaymentSyncWarning :synchronized-at="detail.payment.angryboxSynchronizedAt" />
       <dl class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <div><dt class="text-sm text-muted-color">Cliente</dt><dd><RouterLink :to="'/clients/' + detail.payment.clientId" class="font-medium text-primary">{{ detail.payment.clientName }}</RouterLink></dd></div>

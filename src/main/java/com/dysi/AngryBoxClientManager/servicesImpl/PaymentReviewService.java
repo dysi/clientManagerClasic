@@ -39,9 +39,11 @@ public class PaymentReviewService {
     private final ZoneId businessZone;
     private final LicenseExtensionService extensions;
     private final PaymentActivityRepository activity;
+    private final ClientAccountBalanceRepository balances;
     public PaymentReviewService(EntityManager em, PaymentRepository payments, LicenseRepository licenses,
             ClientRepository clients, @Value("${portal.review.time-zone:America/Argentina/Buenos_Aires}") String timeZone,
-            LicenseExtensionService extensions, PaymentActivityRepository activity) {
+            LicenseExtensionService extensions, PaymentActivityRepository activity, ClientAccountBalanceRepository balances) {
+        this.balances = balances;
         this.activity = activity;
         this.extensions = extensions;
         this.em = em; this.payments = payments; this.licenses = licenses; this.clients = clients;
@@ -340,6 +342,10 @@ public class PaymentReviewService {
     }
     private PaymentReviewViews.Detail detailView(Payment payment) {
         PaymentReviewViews.Detail view = new PaymentReviewViews.Detail(); view.payment = WebAdminService.paymentView(payment); view.version = payment.getVersion();
+        balances.findByClientIdAndRemoveDateIsNull(payment.getClient().getId()).ifPresent(balance -> {
+            view.clientBalance = balance.getAmount();
+            view.balanceSynchronizedAt = balance.getSynchronizedAt();
+        });
         AngryboxPaymentDelivery delivery = em.find(AngryboxPaymentDelivery.class, payment.getId());
         if (delivery != null && delivery.getDeliveredAt() != null)
             view.payment.angryboxSynchronizedAt = LocalDateTime.ofInstant(delivery.getDeliveredAt(), businessZone);

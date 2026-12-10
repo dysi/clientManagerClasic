@@ -11,7 +11,6 @@ import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import { useToast } from "primevue/usetoast";
 import PageHeader from "../../components/PageHeader.vue";
-import ListToolbar from "../../components/ListToolbar.vue";
 import ListPaginator from "../../components/ListPaginator.vue";
 import LicenseStatus from "../../components/LicenseStatus.vue";
 import EntitySelect from "../../components/EntitySelect.vue";
@@ -86,7 +85,6 @@ const states = [
 ];
 const {
   rows,
-  keyword,
   page,
   size,
   total,
@@ -188,17 +186,13 @@ async function changeVisibility(license: License) {
   <Message v-if="error" severity="error" class="mb-4">{{ error }}</Message>
   <Card
     ><template #content>
-      <ListToolbar
-        v-model="keyword"
-        :loading="loading"
-        placeholder="Empresa o cliente"
-        @search="search"
-        ><div class="flex w-full flex-col gap-3"><div class="flex flex-wrap items-end gap-3">
+      <div class="mb-4 grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <FormField
             id="license-client-filter"
             label="Cliente"
-            class="w-full sm:w-72"
           >
+            <div class="flex items-center gap-2">
+            <div class="min-w-0 flex-1">
             <EntitySelect
               :model-value="clientId"
               :label="clientName"
@@ -206,23 +200,26 @@ async function changeVisibility(license: License) {
               input-id="license-client-filter"
               @update:model-value="filterClient"
             />
-          </FormField>
+            </div>
           <Button
             v-if="clientId"
             type="button"
-            label="Limpiar cliente"
+            aria-label="Limpiar cliente"
+            title="Limpiar cliente"
             icon="pi pi-filter-slash"
             text
             severity="secondary"
             @click="filterClient(null)"
           />
+            </div>
+          </FormField>
           <FormField id="license-client-status" label="Estado Cliente">
             <Select aria-label="Estado Cliente" input-id="license-client-status" v-model="clientStatus" :options="clientStates"
-              option-label="label" option-value="value" @change="search" />
+              option-label="label" option-value="value" fluid @change="search" />
           </FormField>
           <FormField id="license-visibility" label="Visibilidad">
             <Select aria-label="Visibilidad" input-id="license-visibility" v-model="visibility" :options="visibilityOptions"
-              option-label="label" option-value="value" @change="search" />
+              option-label="label" option-value="value" fluid @change="search" />
           </FormField>
           <FormField id="license-status-filter" label="Estado">
             <Select
@@ -232,22 +229,21 @@ async function changeVisibility(license: License) {
               option-label="label"
               option-value="value"
               aria-label="Estado de licencia"
+              fluid
               @change="search"
-          /></FormField></div>
-          <div class="flex flex-wrap items-start gap-3">
+          /></FormField>
             <FormField id="license-balance-filter" label="Deuda del cliente">
               <Select input-id="license-balance-filter" v-model="balanceState" :options="balanceOptions"
-                aria-label="Deuda del cliente" option-label="label" option-value="value" @change="changeBalanceFilter" />
+                aria-label="Deuda del cliente" option-label="label" option-value="value" fluid @change="changeBalanceFilter" />
             </FormField>
             <FormField v-if="balanceState === 'DEBT'" id="license-min-debt" label="Deuda mayor a"
-              hint="Opcional. Excluye deudas iguales o menores al importe." class="w-full sm:w-72" v-slot="field">
+              hint="Opcional. Excluye deudas iguales o menores al importe." v-slot="field">
               <InputNumber v-model="minDebt" input-id="license-min-debt" mode="currency" currency="ARS" locale="es-AR"
                 :min="0" :max="999999999999.99" :min-fraction-digits="2" :max-fraction-digits="2"
                 placeholder="Cualquier deuda positiva" :aria-describedby="field.describedby" fluid
                 @blur="search" @keydown.enter.prevent="search" />
             </FormField>
-          </div></div
-      ></ListToolbar>
+      </div>
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <Button type="button" :label="selectionMode ? 'Cancelar selección' : 'Seleccionar licencias'"
           icon="pi pi-check-square" severity="secondary" outlined :disabled="loading || acting != null"
@@ -275,9 +271,10 @@ async function changeVisibility(license: License) {
           >No se encontraron licencias con estos filtros.</template
         >
         <Column v-if="selectionMode" selection-mode="multiple" header-style="width: 3rem" />
-        <Column header="Empresa"
+        <Column header="Licencia"
           ><template #body="{ data }"
             ><span class="font-medium">{{ data.companyName }}</span>
+            <p v-if="data.description" class="mt-1 max-w-md whitespace-pre-line break-words text-sm text-muted-color">{{ data.description }}</p>
             <p class="mt-1 text-sm text-muted-color">
               Empresa #{{ data.companyId }} ·
               <RouterLink

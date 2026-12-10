@@ -7,6 +7,7 @@ export interface LicenseOption {
 }
 export interface ReviewDetail {
   payment: Payment; version: number; contactPhone: string; method: string;
+  clientBalance: number | null; balanceSynchronizedAt: string | null;
   destinationBank: string; destinationHolder: string; destinationCbu: string; destinationAlias: string | null;
   origin: string; noReceiptReason: string | null; withoutReceipt: boolean; createdAt: string | null;
   submittedBy: Actor | null; associatedLicense: LicenseOption | null;
