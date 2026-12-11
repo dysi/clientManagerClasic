@@ -38,6 +38,8 @@ public class PaymentMailAlert {
             values.put(PaymentMailVariable.AMOUNT, amount.format(payment.getAmount()));
             values.put(PaymentMailVariable.CURRENCY, payment.getCurrency().toString());
             values.put(PaymentMailVariable.ISSUED_AT, payment.getIssuedAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+            values.put(PaymentMailVariable.DESTINATION_BANK, payment.getDestinationBank());
+            values.put(PaymentMailVariable.DESTINATION_HOLDER, payment.getDestinationHolder());
             values.put(PaymentMailVariable.RECEIPTS, Integer.toString(receiptCount));
             values.put(PaymentMailVariable.PENDING_URL, pendingUrl(config));
             String subject = render(config.getRequiredProperty("mail.builder.alert-payment-asunto"), values, false);

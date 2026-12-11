@@ -24,6 +24,7 @@ export interface License {
   locked: boolean;
   hidden: boolean;
   clientRemoved: boolean;
+  requiresReview: boolean;
   status: string;
 }
 export interface CompanyIdAvailability {

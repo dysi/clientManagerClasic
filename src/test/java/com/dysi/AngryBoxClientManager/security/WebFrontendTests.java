@@ -131,6 +131,11 @@ class WebFrontendTests {
         account(AuthorityName.ROLE_ADMIN); Browser browser = login();
         var input = licenseInput(newClient(browser, "Fecha"), 333L);
         long id = write(browser, "POST", "/web/api/licenses", input, 201).get("id").asLong();
+        ClientAccountBalance balance = new ClientAccountBalance();
+        balance.setClient(em.getReference(Client.class, (Long) input.get("clientId")));
+        balance.setAmount(java.math.BigDecimal.ZERO);
+        balance.setSynchronizedAt(java.time.LocalDateTime.now());
+        em.persist(balance); em.flush();
         int[] days = {-1, 0, 1, 15, 16, 35};
         String[] states = {"EXPIRED", "EXPIRED", "EXPIRING", "EXPIRING", "ACTIVE", "ACTIVE"};
         for (int index = 0; index < days.length; index++) {
@@ -138,6 +143,11 @@ class WebFrontendTests {
             JsonNode result = write(browser, "PUT", "/web/api/licenses/" + id, input, 200);
             assertEquals(days[index], result.get("daysUntilLock").asInt());
             assertEquals(states[index], result.get("status").asText());
+            assertEquals(days[index] <= 15, result.get("requiresReview").asBoolean());
+            mvc.perform(get("/web/api/licenses/review-count").session(browser.session))
+                    .andExpect(status().isOk()).andExpect(content().string(days[index] <= 15 ? "1" : "0"));
+            mvc.perform(get("/web/api/licenses").session(browser.session).param("requiresReview", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(days[index] <= 15 ? 1 : 0));
             mvc.perform(get("/web/api/clients/" + input.get("clientId")).session(browser.session))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.licenseCounts.total").value(1))
@@ -148,10 +158,49 @@ class WebFrontendTests {
                 java.util.Map.of("locked", true), 200).get("status").asText());
         input.put("lockDate", java.time.LocalDate.now().minusDays(1).toString());
         assertEquals("BLOCKED", write(browser, "PUT", "/web/api/licenses/" + id, input, 200).get("status").asText());
+        mvc.perform(get("/web/api/licenses/review-count").session(browser.session))
+                .andExpect(status().isOk()).andExpect(content().string("0"));
         mvc.perform(get("/web/api/clients/" + input.get("clientId")).session(browser.session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.licenseCounts.blocked").value(1))
                 .andExpect(jsonPath("$.licenseCounts.expired").value(0));
+        assertTrue(write(browser, "PUT", "/web/api/licenses/" + id + "/lock",
+                java.util.Map.of("locked", false), 200).get("requiresReview").asBoolean());
+        for (String amount : List.of("-100.00", "0.00", "100.00")) {
+            balance.setAmount(new java.math.BigDecimal(amount)); em.flush();
+            mvc.perform(get("/web/api/licenses/" + id).session(browser.session)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.requiresReview").value(!"100.00".equals(amount)));
+        }
+        balance.markRemoved(); em.flush();
+        mvc.perform(get("/web/api/licenses/" + id).session(browser.session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.requiresReview").value(false));
+        balance.restore(); balance.setAmount(java.math.BigDecimal.ZERO); em.flush();
+        var secondInput = licenseInput((Long) input.get("clientId"), 334L);
+        secondInput.put("lockDate", java.time.LocalDate.now().plusDays(15).toString());
+        long secondId = write(browser, "POST", "/web/api/licenses", secondInput, 201).get("id").asLong();
+        License secondLicense = em.find(License.class, secondId);
+        LicenseStatus secondState = secondLicense.getLicenseStatuses().get(0);
+        java.util.Calendar afternoon = (java.util.Calendar) secondState.getLockDate().clone();
+        afternoon.set(java.util.Calendar.HOUR_OF_DAY, 12);
+        secondState.setLockDate(afternoon); em.flush();
+        mvc.perform(get("/web/api/licenses/review-count").session(browser.session))
+                .andExpect(status().isOk()).andExpect(content().string("2"));
+        mvc.perform(get("/web/api/licenses").session(browser.session).param("requiresReview", "true").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1));
+        write(browser, "PUT", "/web/api/licenses/" + secondId + "/lock", java.util.Map.of("locked", true), 200);
+        write(browser, "PUT", "/web/api/licenses/" + secondId + "/visibility", java.util.Map.of("hidden", true), 200);
+        write(browser, "PUT", "/web/api/licenses/" + secondId + "/lock", java.util.Map.of("locked", false), 200);
+        mvc.perform(get("/web/api/licenses/review-count").session(browser.session))
+                .andExpect(status().isOk()).andExpect(content().string("1"));
+        mvc.perform(get("/web/api/licenses/review-count").session(browser.session).param("visibility", "ALL"))
+                .andExpect(status().isOk()).andExpect(content().string("2"));
+        Client client = balance.getClient(); client.markRemoved(); em.flush();
+        mvc.perform(get("/web/api/licenses/review-count").session(browser.session).param("visibility", "ALL").param("clientStatus", "ALL"))
+                .andExpect(status().isOk()).andExpect(content().string("0"));
+        client.restore(); em.find(License.class, id).markRemoved(); secondState.setLockDate(null); em.flush();
+        mvc.perform(get("/web/api/licenses/review-count").session(browser.session).param("visibility", "ALL"))
+                .andExpect(status().isOk()).andExpect(content().string("0"));
     }
 
     @Test void licensesValidateOwnershipUniquenessAndExplicitIdempotentLock() throws Exception {

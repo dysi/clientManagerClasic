@@ -24,8 +24,14 @@ public class WebAdminController {
             @RequestParam(defaultValue = "ACTIVE") String clientStatus, @RequestParam(defaultValue = "VISIBLE") String visibility,
             @RequestParam(defaultValue = "ALL") String balanceState,
             @RequestParam(required = false) java.math.BigDecimal minDebt,
+            @RequestParam(defaultValue = "false") boolean requiresReview,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "100") int size) {
-        return service.licenses(keyword, clientId, status, clientStatus, visibility, balanceState, minDebt, page, size);
+        return service.licenses(keyword, clientId, status, clientStatus, visibility, balanceState, minDebt, requiresReview, page, size);
+    }
+    @GetMapping("/licenses/review-count") public long licenseReviewCount(@RequestParam(required = false) Long clientId,
+            @RequestParam(defaultValue = "ACTIVE") String clientStatus,
+            @RequestParam(defaultValue = "VISIBLE") String visibility) {
+        return service.licenseReviewCount(clientId, clientStatus, visibility);
     }
     @PutMapping("/licenses/{id}/visibility") public LicenseView visibility(@PathVariable long id, @Valid @RequestBody VisibilityInput input) { return service.visibility(id, input.hidden); }
 

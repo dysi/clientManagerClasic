@@ -56,6 +56,11 @@ public class WebAdminService {
 
     public Page<LicenseView> licenses(String keyword, Long clientId, String status, String clientStatus,
             String visibility, String balanceState, java.math.BigDecimal minDebt, int page, int size) {
+        return licenses(keyword, clientId, status, clientStatus, visibility, balanceState, minDebt, false, page, size);
+    }
+
+    public Page<LicenseView> licenses(String keyword, Long clientId, String status, String clientStatus,
+            String visibility, String balanceState, java.math.BigDecimal minDebt, boolean requiresReview, int page, int size) {
         if (!Set.of("ALL", "DEBT", "NO_DEBT", "UNKNOWN").contains(balanceState)) bad("Filtro de deuda inválido.");
         if (minDebt != null && (!"DEBT".equals(balanceState) || minDebt.signum() < 0 || minDebt.scale() > 2
                 || minDebt.compareTo(new java.math.BigDecimal("999999999999.99")) > 0))
@@ -106,12 +111,47 @@ public class WebAdminService {
             }
             return cb.and(filters.toArray(new Predicate[0]));
         };
+        if (requiresReview) specification = specification.and(reviewRequired(LocalDate.now()));
         Page<LicenseView> result = licenses.findAll(specification, paging).map(WebAdminService::licenseView);
         withClientBalances(result.getContent());
         return result;
     }
 
     public LicenseView license(long id) { return adminLicenseView(findLicense(id)); }
+
+    public long licenseReviewCount(Long clientId, String clientStatus, String visibility) {
+        if (!Set.of("ALL", "ACTIVE", "REMOVED").contains(clientStatus)
+                || !Set.of("ALL", "VISIBLE", "HIDDEN").contains(visibility)) bad("Filtros de licencia inválidos.");
+        Specification<License> context = (root, query, cb) -> {
+            List<Predicate> filters = new ArrayList<>();
+            if (clientId != null) filters.add(cb.equal(root.get("client").get("id"), clientId));
+            if ("REMOVED".equals(clientStatus)) filters.add(cb.isNotNull(root.get("client").get("removeDate")));
+            if (!"ALL".equals(visibility)) filters.add(cb.equal(root.get("hidden"), "HIDDEN".equals(visibility)));
+            return cb.and(filters.toArray(new Predicate[0]));
+        };
+        return licenses.count(context.and(reviewRequired(LocalDate.now())));
+    }
+
+    /** Regla compartida por contador, filtro y etiquetas. El saldo externo no reserva ni extiende vigencia. */
+    private static Specification<License> reviewRequired(LocalDate today) {
+        return (root, query, cb) -> {
+            Subquery<Long> firstState = query.subquery(Long.class);
+            Root<LicenseStatus> candidate = firstState.from(LicenseStatus.class);
+            firstState.select(cb.min(candidate.<Long>get("id"))).where(
+                    cb.equal(candidate.get("license"), root), cb.isNull(candidate.get("removeDate")));
+            Subquery<Long> eligibleState = query.subquery(Long.class);
+            Root<LicenseStatus> state = eligibleState.from(LicenseStatus.class);
+            eligibleState.select(state.get("id")).where(cb.equal(state.get("id"), firstState),
+                    cb.isFalse(state.get("forcedLock")),
+                    cb.lessThan(state.<Calendar>get("lockDate"), calendar(today.plusDays(16))));
+            Subquery<Long> eligibleBalance = query.subquery(Long.class);
+            Root<ClientAccountBalance> balance = eligibleBalance.from(ClientAccountBalance.class);
+            eligibleBalance.select(balance.get("id")).where(cb.equal(balance.get("client"), root.get("client")),
+                    cb.isNull(balance.get("removeDate")), cb.lessThanOrEqualTo(balance.get("amount"), java.math.BigDecimal.ZERO));
+            return cb.and(cb.isNull(root.get("removeDate")), cb.isNull(root.get("client").get("removeDate")),
+                    cb.exists(eligibleState), cb.exists(eligibleBalance));
+        };
+    }
 
     /** Es una sugerencia, no una reserva: el guardado vuelve a comprobar duplicados. */
     public long suggestCompanyId() {
@@ -452,6 +492,15 @@ public class WebAdminService {
                 view.balanceSynchronizedAt = balance.getSynchronizedAt();
             }
         }
+        // Consulta solo IDs de la página/lote para aplicar exactamente la misma regla del filtro y contador.
+        Set<Long> licenseIds = views.stream().map(view -> view.id).collect(Collectors.toSet());
+        javax.persistence.criteria.CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Long> query = cb.createQuery(Long.class);
+        Root<License> root = query.from(License.class);
+        query.select(root.get("id")).where(root.get("id").in(licenseIds),
+                reviewRequired(LocalDate.now()).toPredicate(root, query, cb));
+        Set<Long> reviewIds = new HashSet<>(entityManager.createQuery(query).getResultList());
+        for (LicenseView view : views) view.requiresReview = reviewIds.contains(view.id);
         return views;
     }
 

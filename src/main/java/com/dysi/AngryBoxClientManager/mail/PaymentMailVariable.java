@@ -9,6 +9,8 @@ public enum PaymentMailVariable {
     AMOUNT("pago-monto", "Importe es-AR con dos decimales, sin símbolo monetario"),
     CURRENCY("pago-moneda", "Moneda del pago, ARS"),
     ISSUED_AT("pago-emision", "Fecha y hora local de emisión informada por el cliente"),
+    DESTINATION_BANK("pago-banco", "Nombre del banco destinatario al presentar el pago"),
+    DESTINATION_HOLDER("pago-titular", "Titular de la cuenta destinataria al presentar el pago"),
     RECEIPTS("pago-comprobantes", "Cantidad de comprobantes de la presentación inicial"),
     PENDING_URL("pagos-pendientes-url", "Listado administrativo de pendientes; requiere autenticación");
 

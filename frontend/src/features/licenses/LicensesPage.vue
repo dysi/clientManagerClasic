@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -7,6 +7,7 @@ import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Dialog from "primevue/dialog";
 import Message from "primevue/message";
+import Tag from "primevue/tag";
 import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import { useToast } from "primevue/usetoast";
@@ -32,6 +33,11 @@ const clientStatus = ref("ACTIVE");
 const visibility = ref("VISIBLE");
 const balanceState = ref("ALL");
 const minDebt = ref<number | null>(null);
+const reviewOnly = ref(false);
+const reviewCount = ref<number | null>(null);
+const reviewCountLoading = ref(false);
+const reviewCountError = ref("");
+let reviewCountSequence = 0;
 const balanceOptions = [
   { label: "Todos", value: "ALL" },
   { label: "Con deuda", value: "DEBT" },
@@ -56,17 +62,19 @@ function toggleSelection() {
   selectionMode.value = !selectionMode.value;
   selected.value = [];
 }
-function batchSaved(updated: License[]) {
+async function batchSaved(updated: License[]) {
   const byId = new Map(updated.map(license => [license.id, license]));
   rows.value = rows.value.map(row => byId.get(row.id) ?? row);
   selected.value = [];
   batchSelection.value = null;
+  await refreshReviewAfterSave();
 }
-function licenseSaved(license: License) {
+async function licenseSaved(license: License) {
   // Conserva página, filtros y filas: los estados calculados vienen del guardado.
   rows.value = rows.value.map(row => row.id === license.id ? license : row);
   selected.value = [];
   editingId.value = undefined;
+  await refreshReviewAfterSave();
 }
 const initialClientId = Number(route.query.clientId);
 const clientId = ref<number | null>(
@@ -100,7 +108,39 @@ const {
   clientId: clientId.value,
   balanceState: balanceState.value,
   minDebt: balanceState.value === "DEBT" && minDebt.value != null ? minDebt.value.toFixed(2) : null,
+  requiresReview: reviewOnly.value ? "true" : null,
 }), 100);
+async function loadReviewCount() {
+  const sequence = ++reviewCountSequence;
+  reviewCountLoading.value = true;
+  reviewCountError.value = "";
+  reviewCount.value = null;
+  const params = new URLSearchParams({ clientStatus: clientStatus.value, visibility: visibility.value });
+  if (clientId.value != null) params.set("clientId", String(clientId.value));
+  try {
+    const count = await request<number>(`/web/api/licenses/review-count?${params}`);
+    if (sequence === reviewCountSequence) reviewCount.value = count;
+  } catch (failure) {
+    if (sequence === reviewCountSequence) reviewCountError.value = failure instanceof Error
+      ? failure.message : "No se pudo consultar el contador de revisión.";
+  } finally {
+    if (sequence === reviewCountSequence) reviewCountLoading.value = false;
+  }
+}
+watch([clientId, clientStatus, visibility], () => { void loadReviewCount(); }, { immediate: true });
+onUnmounted(() => { ++reviewCountSequence; });
+async function refreshReviewAfterSave() {
+  await Promise.all([loadReviewCount(), reviewOnly.value ? load() : Promise.resolve()]);
+}
+function toggleReviewFilter() {
+  reviewOnly.value = !reviewOnly.value;
+  if (reviewOnly.value) {
+    status.value = "ALL";
+    balanceState.value = "ALL";
+    minDebt.value = null;
+  }
+  void search();
+}
 function changeBalanceFilter() {
   if (balanceState.value !== "DEBT") minDebt.value = null;
   void search();
@@ -148,7 +188,7 @@ async function changeLock(license: License) {
       summary: "Licencia actualizada",
       life: 3500,
     });
-    await load();
+    await Promise.all([load(), loadReviewCount()]);
   } catch (failure) {
     error.value = (failure as Error).message;
   } finally {
@@ -163,7 +203,7 @@ async function changeVisibility(license: License) {
   error.value = "";
   try {
     await request(`/web/api/licenses/${license.id}/visibility`, { method: "PUT", body: JSON.stringify({ hidden }) });
-    await load();
+    await Promise.all([load(), loadReviewCount()]);
     toast.add({ severity: "success", summary: "Visibilidad actualizada", life: 3500 });
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : "No se pudo actualizar la visibilidad.";
@@ -184,6 +224,10 @@ async function changeVisibility(license: License) {
     clientError
   }}</Message>
   <Message v-if="error" severity="error" class="mb-4">{{ error }}</Message>
+  <Message v-if="reviewCountError" severity="error" class="mb-4">
+    No se pudo actualizar la alerta: {{ reviewCountError }}
+    <Button type="button" label="Reintentar" size="small" text :loading="reviewCountLoading" @click="loadReviewCount" />
+  </Message>
   <Card
     ><template #content>
       <div class="mb-4 grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -224,6 +268,7 @@ async function changeVisibility(license: License) {
           <FormField id="license-status-filter" label="Estado">
             <Select
               input-id="license-status-filter"
+              :disabled="reviewOnly"
               v-model="status"
               :options="states"
               option-label="label"
@@ -234,6 +279,7 @@ async function changeVisibility(license: License) {
           /></FormField>
             <FormField id="license-balance-filter" label="Deuda del cliente">
               <Select input-id="license-balance-filter" v-model="balanceState" :options="balanceOptions"
+                :disabled="reviewOnly"
                 aria-label="Deuda del cliente" option-label="label" option-value="value" fluid @change="changeBalanceFilter" />
             </FormField>
             <FormField v-if="balanceState === 'DEBT'" id="license-min-debt" label="Deuda mayor a"
@@ -245,6 +291,14 @@ async function changeVisibility(license: License) {
             </FormField>
       </div>
       <div class="mb-4 flex flex-wrap items-center gap-3">
+        <Button type="button" :label="`Requieren revisión (${reviewCount ?? '—'})`"
+          icon="pi pi-exclamation-triangle" :severity="reviewCount != null && reviewCount > 0 ? 'danger' : 'secondary'"
+          :outlined="!reviewOnly" :aria-pressed="reviewOnly" :loading="reviewCountLoading"
+          :disabled="loading || acting != null" @click="toggleReviewFilter" />
+        <p v-if="reviewOnly" class="w-full text-sm text-muted-color" role="status">
+          Mostrando licencias vencidas o por vencer en 15 días, sin bloqueo forzado y con saldo informado sin deuda.
+          Revisá la fecha de sincronización del saldo antes de extender la vigencia.
+        </p>
         <Button type="button" :label="selectionMode ? 'Cancelar selección' : 'Seleccionar licencias'"
           icon="pi pi-check-square" severity="secondary" outlined :disabled="loading || acting != null"
           @click="toggleSelection" />
@@ -298,10 +352,11 @@ async function changeVisibility(license: License) {
         <Column header="Estado"
           ><template #body="{ data }"
             ><LicenseStatus :status="data.status" />
+            <div v-if="data.requiresReview" class="mt-1"><Tag value="Requiere revisión" severity="warn" /></div>
             <div class="mt-2 text-sm">
               <template v-if="data.clientBalance != null">
                 <p :aria-label="`Saldo del cliente: ${money(data.clientBalance)}`" class="whitespace-nowrap font-medium">{{ money(data.clientBalance) }}</p>
-                <p v-if="data.clientBalance < 0" class="text-muted-color">Saldo a favor</p>
+                <Tag v-if="data.clientBalance < 0" value="Saldo a favor" severity="success" class="mt-1" />
                 <p class="mt-1 text-xs text-muted-color">Saldo al {{ displayDateTime(data.balanceSynchronizedAt) }}</p>
               </template>
               <p v-else class="text-muted-color">Saldo sin informar</p>
